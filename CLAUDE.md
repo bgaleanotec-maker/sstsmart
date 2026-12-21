@@ -64,6 +64,13 @@ Riesgos Laborales. Fuente de verdad en el repo: `scripts/seed_matriz_legal.py`.
 - `render.yaml` (blueprint: web starter + Postgres 16, Virginia).
   preDeploy = `scripts/init_prod_db.py` (idempotente). CI en
   `.github/workflows/ci.yml`.
+- Servicio real en Render: `justrabajo`. Comando de inicio recomendado:
+  `bash scripts/start.sh` (usa `gunicorn.conf.py`: 1 worker, 4 hilos,
+  reciclaje cada ~500 peticiones). No pasar flags a gunicorn: pisan el .conf.
+- Archivos subidos: con un disco persistente montado y `DATA_DIR` apuntando
+  a él, `scripts/start.sh` enlaza `uploads/` y `app/static/uploads/` al disco.
+  Sin disco, se pierden en cada reinicio.
+- El scheduler toma un candado de archivo: solo un proceso lo ejecuta.
 
 ## Deuda conocida (no resuelta aún)
 - RLS de Postgres escrito (`scripts/rls_postgres.sql`) pero no aplicado; el

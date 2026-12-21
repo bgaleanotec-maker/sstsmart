@@ -46,6 +46,15 @@ class DevelopmentConfig(BaseConfig):
 class ProductionConfig(BaseConfig):
     DEBUG = False
     SQLALCHEMY_DATABASE_URI = _db_url(os.getenv('DATABASE_URL', ''))
+    # Postgres en Render cierra conexiones inactivas y reinicia en
+    # mantenimiento: probar la conexión antes de usarla y renovarla cada
+    # ~5 min evita errores por conexiones muertas en el pool.
+    SQLALCHEMY_ENGINE_OPTIONS = {
+        'pool_pre_ping': True,
+        'pool_recycle': 280,
+        'pool_size': 5,
+        'max_overflow': 5,
+    }
 
     @classmethod
     def validar(cls):

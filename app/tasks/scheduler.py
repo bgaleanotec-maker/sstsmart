@@ -1,14 +1,45 @@
 from apscheduler.schedulers.background import BackgroundScheduler
 from apscheduler.triggers.interval import IntervalTrigger
 import logging
+import os
+import tempfile
 from datetime import datetime
 
 logger = logging.getLogger(__name__)
 scheduler = BackgroundScheduler()
 
+# Candado entre procesos: con varios workers de gunicorn cada uno ejecuta
+# create_app(); sin esto el escalamiento corría una vez por worker.
+_lock_file = None
+
+
+def _tomar_candado():
+    """True si este proceso queda a cargo del scheduler."""
+    global _lock_file
+    if _lock_file is not None:
+        return True
+    try:
+        import fcntl
+    except ImportError:  # Windows (desarrollo local): sin candado
+        return True
+    ruta = os.getenv('SCHEDULER_LOCK_FILE',
+                     os.path.join(tempfile.gettempdir(), 'sst-scheduler.lock'))
+    f = open(ruta, 'w')
+    try:
+        fcntl.flock(f, fcntl.LOCK_EX | fcntl.LOCK_NB)
+    except OSError:
+        f.close()
+        return False
+    _lock_file = f  # se libera solo cuando el proceso termina
+    return True
+
+
 def iniciar_scheduler(app):
-    """Inicia el scheduler con tareas periódicas"""
-    
+    """Inicia el scheduler con tareas periódicas (un solo proceso)"""
+    if not _tomar_candado():
+        logger.info("Scheduler activo en otro proceso; este no lo inicia")
+        return
+
     with app.app_context():
         # Tarea 1: Verificar vencimientos cada 5 minutos
         scheduler.add_job(
